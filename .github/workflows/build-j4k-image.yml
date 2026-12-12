@@ -27,6 +27,9 @@ jobs:
           integration=(
             TestAPIPullReviewResolve
             TestAPIPullReviewActionsUserPendingIsolation
+            TestAPIDownloadReleaseAttachmentWithTaskToken
+            TestAPIReleaseDraftAttachmentUnauthorizedAccess # GetReleaseAttachment
+            TestAPIReleaseGetAssets
             TestVersion
             TestActionsAPIRerunFailedJobs
             TestAPIGetActionJobLogs
