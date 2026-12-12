@@ -28,6 +28,13 @@ backup gate and pin history.
 
 ## Carries
 
+- `GET .../releases/{id}/assets/{attachment_id}` returns the file when the
+  request specifies `Accept: application/octet-stream` and returns metadata
+  by default. An Actions job can download its own private repository's release
+  files with the same permissions it uses to read their metadata. The web
+  download route does not use those permissions. Drop this carry when upstream
+  serves release files through the API. As of `v17.0.2`, it returns metadata
+  for both requests.
 - Token-authenticated PR review conversation resolution through `POST` and
   `DELETE /repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments/{comment}/resolution`.
   Actions job tokens are allowed and checked against the task's own repository
