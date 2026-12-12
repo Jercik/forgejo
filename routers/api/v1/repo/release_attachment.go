@@ -15,8 +15,10 @@ import (
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/storage"
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/web"
+	"forgejo.org/routers/common"
 	"forgejo.org/services/attachment"
 	"forgejo.org/services/context"
 	"forgejo.org/services/context/upload"
@@ -102,8 +104,30 @@ func GetReleaseAttachment(ctx *context.APIContext) {
 		ctx.NotFound()
 		return
 	}
+	if ctx.Req.Header.Get("Accept") == "application/octet-stream" {
+		serveReleaseAttachmentContent(ctx, attach)
+		return
+	}
 	// FIXME Should prove the existence of the given repo, but results in unnecessary database requests
 	ctx.JSON(http.StatusOK, convert.ToAPIAttachment(ctx.Repo().Repository, attach))
+}
+
+func serveReleaseAttachmentContent(ctx *context.APIContext, attach *repo_model.Attachment) {
+	if attach.ExternalURL != "" {
+		ctx.Redirect(attach.ExternalURL)
+		return
+	}
+	if err := attach.IncreaseDownloadCount(ctx); err != nil {
+		ctx.Error(http.StatusInternalServerError, "IncreaseDownloadCount", err)
+		return
+	}
+	fr, err := storage.Attachments.Open(attach.RelativePath())
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "Open", err)
+		return
+	}
+	defer fr.Close()
+	common.ServeContentByReadSeeker(ctx.Base, attach.Name, new(attach.CreatedUnix.AsTime()), fr)
 }
 
 // ListReleaseAttachments lists all attachments of the release
