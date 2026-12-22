@@ -4,118 +4,44 @@ This repository is a fork. Read its fork documentation @FORK.md and then @README
 
 # Rule: Execute Commands from Arrays, Not Strings
 
-## Store commands in arrays, not strings
-
-When Bash expands a string variable, quotes inside become literal characters and whitespace triggers word splitting:
+Keep each argument in a separate array element. Quotes stored inside a string don't group words when Bash expands it.
 
 ```bash
-# BAD
-CMD="echo \"hello world\""
-$CMD  # outputs: "hello world" (with literal quotes)
-
-# GOOD: array preserves argument boundaries
-CMD=(echo "hello world")
-"${CMD[@]}"  # outputs: hello world
+cmd=(formatter --write --)
+"${cmd[@]}" "$file"
 ```
 
-## Never interpolate variables into shell strings
-
-Variables interpolated into shell strings — `sh -c`, `bash -c`, `eval`, `ssh host` — are reparsed by the shell. Characters like `$(...)`, backticks, or `;` in the value execute as code — an injection vector:
+Pass values as arguments, never as part of the program given to `sh -c`, `bash -c`, `eval` or `ssh host`. Even a trusted filename can contain shell syntax.
 
 ```bash
-# BAD: if VAR contains $(malicious), it executes
-sh -c "$VAR --write"
+# Log both formatter output and xargs diagnostics.
+find . -name '*.js' -print0 | xargs -0 "${cmd[@]}" >> format.log 2>&1
 
-# GOOD: direct execution, no shell interpretation
-"${CMD[@]}" --write
-
-# GOOD: with xargs, execute the array directly
-find . -name '*.js' -print0 | xargs -0 "${CMD[@]}" --write --
+# To log only the formatter, redirect inside a fixed shell program.
+find . -name '*.js' -print0 | xargs -0 sh -c 'exec "$@" >> format.log 2>&1' _ "${cmd[@]}"
 ```
 
-When you need shell features (pipes, redirects), use the `exec "$@"` pattern to pass arguments as positional parameters instead of interpolating them:
+The `_` fills `$0` so `"$@"` starts with the executable.
 
-```bash
-# GOOD: arguments passed as $@, not interpolated into the string; the redirect is why sh -c is needed
-find . -name '*.js' -print0 | xargs -0 sh -c 'exec "$@" >> format.log 2>&1' _ "${CMD[@]}" --write --
-```
-
-The `_` occupies `$0` (the script name), leaving `$@` for the command and arguments.
+SSH joins remote command arguments with spaces and the remote shell parses that text again. A local array alone cannot preserve argument boundaries there. Keep the remote command fixed. If it needs a variable argument, have a remote script read the value from stdin and pass it as a quoted argument. For a command that accepts stdin directly: `printf '%s' "$value" | ssh host consume-value`.
 
 # Rule: File Naming Matches Contents
 
-Name files for what the module does: verb-noun or domain-role names, matching the primary export — `calculateUsageRate` goes in `calculate-usage-rate.ts`. Use kebab-case in TypeScript and JavaScript; in other languages, match the repository's existing files of the same kind. Wherever a toolchain reads meaning into a name, its convention wins: Go's `_test.go` and `_linux.go` suffixes, pytest's default `test_*.py` pattern, and Rust and Python modules imported by name, which must be identifiers.
+Name the file for its primary export, operation or domain role. Split unrelated responsibilities. Avoid generic names like `utils`. Add a role suffix only when it distinguishes modules, such as a CLI and the operation it calls.
 
-## Checklist
-
-- One responsibility per file; if the name needs two verbs, split it.
-- Align with functional core/imperative shell conventions:
-  - Functional core: `calculate-…`, `validate-…`, `parse-…`, `format-…`, `aggregate-…`
-  - Imperative shell: `…-route.ts`, `…-handler.ts`, `…-job.ts`, `…-cli.ts`, `…-script.ts`
-- Prefer specific domain nouns; avoid generic bucket file names like `utils`, `helpers`, `core`, `data`, `math`.
-- Use role suffixes (`-service`, `-repository`) only when they clarify architecture.
-
-Example: A file named `usage.core.ts` containing both fetching and aggregation logic should be split into `fetch-service-usage.ts` and `aggregate-usage.ts`.
+Follow toolchain requirements first, then language rules, then the repository's conventions for similar files. Use kebab-case for TypeScript and JavaScript unless the toolchain requires another name.
 
 # Rule: Separate the Functional Core from the Imperative Shell
 
-Separate business logic from side effects by organizing code into a functional core and an imperative shell. The functional core contains pure functions that operate only on provided data, free of I/O, database calls, or state mutations. The imperative shell handles all side effects and orchestrates the core.
+Keep business decisions in pure functions. If testing a decision requires a database or clock, extract a function that takes the relevant values as arguments. Keep I/O and changes to external state in the calling code (the imperative shell).
 
-The payoff: the shell can change — a different database, queue, or framework — without touching business rules, and core functions work in any context. When unsure where a function belongs, ask what its test would need: a mock, a database, or a clock means shell; plain values mean core.
-
-**Functional core:** filtering, mapping, calculations, validation, parsing, formatting, business rule evaluation.
-
-**Imperative shell:** HTTP handlers, database queries, file I/O, API calls, message queue operations, CLI entry points.
-
-```ts
-// BAD: Logic and side effects mixed
-function sendUserExpiryEmail(): void {
-  for (const user of db.getUsers()) {
-    if (user.subscriptionEndDate > new Date()) continue;
-    if (user.isFreeTrial) continue;
-    email.send(user.email, `Your account has expired, ${user.name}.`);
-  }
-}
-
-// GOOD: Functional core (pure, testable)
-function getExpiredUsers(users: User[], cutoff: Date): User[] {
-  return users.filter((user) => user.subscriptionEndDate <= cutoff && !user.isFreeTrial);
-}
-
-function generateExpiryEmails(users: User[]): Array<[string, string]> {
-  return users.map((user) => [user.email, `Your account has expired, ${user.name}.`]);
-}
-
-// Imperative shell (orchestrates side effects)
-email.bulkSend(generateExpiryEmails(getExpiredUsers(db.getUsers(), new Date())));
-```
+For example, the imperative shell fetches users, reads the clock and sends emails. Pure functions use the cutoff time to select expired accounts, exclude free trials and compose the messages.
 
 # Rule: Parse, Don't Validate
 
-When checking input data, return a refined type that preserves the knowledge gained — don't just validate and discard. Validation functions that return `void` or a bare `boolean` force callers to re-check conditions or handle "impossible" cases the compiler could rule out — and a check whose result nothing consumes is easy to forget entirely.
+Parse external input at the boundary. Return a domain type that preserves what the parser established rather than a boolean that leaves callers to check again.
 
-Parse external input — JSON, environment variables, API responses — into domain types at the system boundary. In TypeScript, use Zod: every schema is a parser from `unknown` input to a typed output.
-
-```ts
-import * as z from "zod";
-
-// Schema defines both validation rules AND the resulting type
-const User = z.object({
-  id: z.string(),
-  email: z.email(),
-  roles: z.array(z.string()).min(1),
-});
-
-type User = z.infer<typeof User>;
-
-// Parse at the boundary — downstream code receives typed data
-function handleRequest(body: unknown): User {
-  return User.parse(body);
-}
-```
-
-- **Strengthen argument types.** Instead of accepting `T | undefined`, require callers to provide already-parsed data.
-- **Let schemas encode constraints.** If a function needs a non-empty array, positive number, or valid email, define a schema that guarantees it.
+For example, make `placeOrder` accept a `PositiveQuantity` instead of an unchecked number.
 
 # Rule: Follow Upstream Conventions in Upstream Code
 
@@ -144,14 +70,14 @@ Forks of upstream projects and vendored third-party code keep upstream's convent
 
 # Rule: Apply the Test Guidelines
 
-When deciding what to test, writing or reviewing tests, or fixing a bug (even without test changes):
-
+When deciding what to test, writing or reviewing tests, or fixing a bug even without test changes:
 Call the Skill tool with `test-guidelines`.
+If that tool isn't available, load the skill directly.
 
-In agents without that tool, load the skill directly.
+# Rule: Use `repoq` for Repository Queries and Pull Request Creation
 
-# Rule: Use `repoq` for Repository Queries
+Use `repoq` for repository queries instead of parsing Git or forge CLI output. Prefer `--json` where supported. Check `repoq <command> --help` for the command's inputs and limitations.
 
-Use `repoq` for reading repository state instead of piping `git` or the forge CLI through `awk`/`jq`/`grep`. Each command handles edge cases (detached HEAD, unborn branches, missing auth) and, under `--json`, returns validated JSON. Open pull requests with `repoq pr create`, which uses the detected forge and takes the body from a file or stdin rather than an argument the shell would expand. When the body comes from a heredoc, quote the delimiter (`<<'EOF'`), because the shell expands an unquoted heredoc before `repoq` reads it. Use raw `git` for commit/push/merge, and the repo's forge CLI for the other forge-side mutations (issues, releases, PR edits) — `gh` for GitHub or `fgj` for Forgejo, per the detected provider.
+Open pull requests with `repoq pr create`. Supply the body with `--body-file <path>` or use `--body-file -` for stdin. Whenever a heredoc supplies the body, even through a file, quote the delimiter (`<<'EOF'`) to prevent shell expansion. Use Git to commit, push and merge. For other forge changes such as editing issues and releases, use `gh` or `fgj` for the detected provider.
 
-Run the installed `repoq` command directly, and use `repoq --help` or `repoq <command> --help` when unsure of the subcommands. If `repoq` is not found, report that it is missing; do not fall back to `npx` or install it.
+If `repoq` is missing, report that instead of installing it or using `npx`.
