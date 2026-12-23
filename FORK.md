@@ -1,7 +1,7 @@
 # The j4k Forgejo fork
 
-This fork runs `code.j4k.dev`. Its upstream base is Forgejo `v17.0.3`
-(`7dece448dc40635c5cd94757a811092ce8631009`). A release is a tag
+This fork runs `code.j4k.dev`. Its upstream base is Forgejo `v17.0.4`
+(`a6161221d8ee540e12e947f9ce8deca6acde2404`). A release is a tag
 `v<upstream>-j4k.N`, published as `ghcr.io/jercik/forgejo:<upstream>-j4k.N-rootless`
 (the image tag drops the `v`). The tags, not this file, say which release is the
 latest.
@@ -19,7 +19,7 @@ ruleset would refuse the force-push. A new release branch carries this file over
 root `FORK.md` is what tells j4k-align that the repository is a fork, whose default branch
 needs no protection.
 
-The upstream `v17.0.2` to `v17.0.3` delta adds no `models/forgejo_migrations`
+The upstream `v17.0.3` to `v17.0.4` delta adds no `models/forgejo_migrations`
 migrations, and the fork delta adds none. Whether a given bump needs the
 cluster's coordinated database and data-volume restore for rollback depends on
 the upstream delta it carries, not on the fork patches. See the cluster's
@@ -33,13 +33,13 @@ backup gate and pin history.
   by default. An Actions job can download its own private repository's release
   files with the same permissions it uses to read their metadata. The web
   download route does not use those permissions. Drop this carry when upstream
-  serves release files through the API. As of `v17.0.3`, it returns metadata
+  serves release files through the API. As of `v17.0.4`, it returns metadata
   for both requests.
 - Token-authenticated PR review conversation resolution through `POST` and
   `DELETE /repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments/{comment}/resolution`.
   Actions job tokens are allowed and checked against the task's own repository
   permission. Drop this carry when the pinned upstream release ships an
-  equivalent API; as of `v17.0.3`, upstream still has none.
+  equivalent API; as of `v17.0.4`, upstream still has none.
 - Pending reviews are scoped to the negative synthetic Actions reviewer ID
   (`FindReviewOptions.ReviewerID != 0` instead of `> 0`). The
   `actions-reviewer-isolation` version capability advertises this guarantee.
@@ -49,7 +49,7 @@ backup gate and pin history.
   the filter and dismisses every undismissed review on the PR, whereas the fork
   dismisses only that reviewer's reviews.
   Drop the carry when upstream provides and tests the same isolation; as of
-  `v17.0.3`, upstream still filters on `ReviewerID > 0`.
+  `v17.0.4`, upstream still filters on `ReviewerID > 0`.
 - The `POST .../actions/runs/{run_id}/rerun-failed-jobs` endpoint and the
   `actions-rerun` capability. The run rerun (`.../runs/{run_id}/rerun`) and job
   rerun (`.../jobs/{job_id}/rerun`) endpoints come from upstream since
@@ -67,13 +67,13 @@ backup gate and pin history.
   it inserted the blob row, never the winner's file. `SaveAsPackageBlob` stops
   retrying once it has written the content, because the upload stream is
   consumed. Drop the carry when upstream makes these writes idempotent; as of
-  `v17.0.3` it does not.
+  `v17.0.4` it does not.
 - Release creation tolerates the background tag sync. `insertRelease` in
   `services/release/release.go` adopts a tag-only row that the sync wrote
   between the existence check and the insert, instead of answering 500 on
   `UQE_release_n`. A regular release at the tag still yields
   `ErrReleaseAlreadyExist`. Drop the carry when upstream handles the same race;
-  as of `v17.0.3` it does not.
+  as of `v17.0.4` it does not.
 - A task without a log file (the placeholder task of a reusable-workflow outer
   job, whose `LogFilename` is empty) has no log, whatever `LogInStorage` says:
   upstream's `transfer_lingering_logs` cron job sets that flag on any finished
@@ -85,7 +85,7 @@ backup gate and pin history.
   (`.../actions/runs/{run}/jobs/{job}/attempt/{attempt}/logs`) maps it to 404 as
   well. Each of these not-found answers carries the fixed text
   `actions.LogNotFoundMessage` (`log file not found`), not the storage path.
-  Drop the carry when upstream handles the same case; as of `v17.0.3` it does
+  Drop the carry when upstream handles the same case; as of `v17.0.4` it does
   not.
 - Required status check patterns (`status_check_contexts`) are validated and
   the merge gate fails closed. `CompileStatusCheckPattern` in
@@ -98,7 +98,7 @@ backup gate and pin history.
   a stored pattern that fails the check or panics, whereas upstream logs and
   drops an uncompilable pattern, so that check stops gating, and answers 500 on
   a panicking one. Drop the carry when upstream validates the patterns on the
-  API and the merge gate fails closed; as of upstream `v17.0.3` and `forgejo`
+  API and the merge gate fails closed; as of upstream `v17.0.4` and `forgejo`
   main, it does not.
 - `GET .../actions/runs` and `GET .../actions/tasks` always paginate.
   `ListActionRuns` and `ListActionTasks` in `routers/api/v1/repo/action.go` call
@@ -109,7 +109,7 @@ backup gate and pin history.
   upstream handlers list, load, and convert every run or task. Only these two
   handlers change; other list endpoints keep their behavior. Drop the carry when
   the pinned upstream release ships forgejo PR #13960 or an equivalent fix; as of
-  `v17.0.3` it does not.
+  `v17.0.4` it does not.
 - A task stopped by the `stop_zombie_tasks` or `stop_endless_tasks` cron job
   releases the jobs that need it. `stopTasks` in `services/actions/clear_tasks.go`
   queues the job emitter for each stopped task's run after that task's
@@ -120,7 +120,7 @@ backup gate and pin history.
   blocked job, which with the default `ABANDONED_JOB_TIMEOUT` is more than a day
   later. `stop_zombie_tasks` runs at startup, so after a Forge outage it fails
   every task that lost its runner while the Forge was down. Drop the carry when
-  upstream emits after stopping these tasks; as of `v17.0.3` and `forgejo` main,
+  upstream emits after stopping these tasks; as of `v17.0.4` and `forgejo` main,
   it does not.
 
 ## Release flow
