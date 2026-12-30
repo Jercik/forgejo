@@ -28,6 +28,12 @@ backup gate and pin history.
 
 ## Carries
 
+- Webhook edits use the same event selection as creation. A supplied event list
+  replaces the previous selection, including package, Actions, workflow run and
+  workflow job events. Omitting `events` preserves the selection. Drop this
+  carry when upstream handles both cases. In `v17.0.4`, edits ignore those
+  event families and reset other events to push when the list is absent.
+
 - `GET .../releases/{id}/assets/{attachment_id}` returns the file when the
   request specifies `Accept: application/octet-stream` and returns metadata
   by default. An Actions job can download its own private repository's release

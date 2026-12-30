@@ -89,6 +89,8 @@ func TestTestHookValidation(t *testing.T) {
 }
 
 func TestHookEventInclusion(t *testing.T) {
+	unittest.PrepareTestEnv(t)
+
 	ctx, _ := contexttest.MockAPIContext(t, "user2/repo1/hooks")
 	contexttest.LoadRepo(t, ctx, 1)
 	contexttest.LoadGitRepo(t, ctx)

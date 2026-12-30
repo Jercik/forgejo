@@ -42,4 +42,22 @@ func TestAPICreateHook(t *testing.T) {
 	assert.Equal(t, "http://example.com/", apiHook.Config["url"])
 	assert.Equal(t, "http://example.com/", apiHook.URL)
 	assert.Equal(t, "Bearer s3cr3t", apiHook.AuthorizationHeader)
+
+	url := fmt.Sprintf("/api/v1/repos/%s/%s/hooks/%d", owner.Name, repo.Name, apiHook.ID)
+	edit := func(events []string) {
+		t.Helper()
+		req := NewRequestWithJSON(t, "PATCH", url, api.EditHookOption{Events: events}).AddTokenAuth(token)
+		resp := MakeRequest(t, req, http.StatusOK)
+		var updated api.Hook
+		DecodeJSON(t, resp, &updated)
+		assert.ElementsMatch(t, events, updated.Events)
+	}
+	edit([]string{"package", "action_run_failure", "workflow_job_running", "workflow_run_success", "issue_label"})
+	req = NewRequestWithJSON(t, "PATCH", url, map[string]bool{"active": true}).AddTokenAuth(token)
+	MakeRequest(t, req, http.StatusOK)
+	resp = MakeRequest(t, NewRequest(t, "GET", url).AddTokenAuth(token), http.StatusOK)
+	var stored api.Hook
+	DecodeJSON(t, resp, &stored)
+	assert.ElementsMatch(t, []string{"package", "action_run_failure", "workflow_job_running", "workflow_run_success", "issue_label"}, stored.Events)
+	edit([]string{"push"})
 }
