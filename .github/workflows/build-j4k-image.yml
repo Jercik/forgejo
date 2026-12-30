@@ -25,6 +25,7 @@ jobs:
           # when any one of them stops passing. A comment names the carried
           # function that an upstream test covers.
           integration=(
+            TestAPICreateHook
             TestAPIPullReviewResolve
             TestAPIPullReviewActionsUserPendingIsolation
             TestAPIDownloadReleaseAttachmentWithTaskToken
@@ -48,6 +49,7 @@ jobs:
             TestEphemeralRunnerDeletedByTaskZombieCleanup # stopTasks
           )
           unit=(
+            TestHookEventInclusion
             TestActions # ListActionRuns, ListActionTasks
             TestFindReviews # FindReviewOptions.toCond
             TestGetCurrentReview # FindReviewOptions.toCond

@@ -160,6 +160,55 @@ func pullHook(events []string, event string) bool {
 	return util.SliceContainsString(events, event, true) || util.SliceContainsString(events, string(webhook_module.HookEventPullRequest), true)
 }
 
+func hookEvent(events []string, branchFilter string) *webhook_module.HookEvent {
+	if len(events) == 0 {
+		events = []string{"push"}
+	}
+	return &webhook_module.HookEvent{
+		ChooseEvents: true,
+		HookEvents: webhook_module.HookEvents{
+			Create:                   util.SliceContainsString(events, string(webhook_module.HookEventCreate), true),
+			Delete:                   util.SliceContainsString(events, string(webhook_module.HookEventDelete), true),
+			Fork:                     util.SliceContainsString(events, string(webhook_module.HookEventFork), true),
+			Issues:                   issuesHook(events, "issues_only"),
+			IssueAssign:              issuesHook(events, string(webhook_module.HookEventIssueAssign)),
+			IssueLabel:               issuesHook(events, string(webhook_module.HookEventIssueLabel)),
+			IssueMilestone:           issuesHook(events, string(webhook_module.HookEventIssueMilestone)),
+			IssueComment:             issuesHook(events, string(webhook_module.HookEventIssueComment)),
+			Push:                     util.SliceContainsString(events, string(webhook_module.HookEventPush), true),
+			PullRequest:              pullHook(events, "pull_request_only"),
+			PullRequestAssign:        pullHook(events, string(webhook_module.HookEventPullRequestAssign)),
+			PullRequestLabel:         pullHook(events, string(webhook_module.HookEventPullRequestLabel)),
+			PullRequestMilestone:     pullHook(events, string(webhook_module.HookEventPullRequestMilestone)),
+			PullRequestComment:       pullHook(events, string(webhook_module.HookEventPullRequestComment)),
+			PullRequestReview:        pullHook(events, "pull_request_review"),
+			PullRequestReviewRequest: pullHook(events, string(webhook_module.HookEventPullRequestReviewRequest)),
+			PullRequestSync:          pullHook(events, string(webhook_module.HookEventPullRequestSync)),
+			Wiki:                     util.SliceContainsString(events, string(webhook_module.HookEventWiki), true),
+			Repository:               util.SliceContainsString(events, string(webhook_module.HookEventRepository), true),
+			Release:                  util.SliceContainsString(events, string(webhook_module.HookEventRelease), true),
+			Package:                  util.SliceContainsString(events, string(webhook_module.HookEventPackage), true),
+			ActionRunFailure:         util.SliceContainsString(events, string(webhook_module.HookEventActionRunFailure), true),
+			ActionRunSuccess:         util.SliceContainsString(events, string(webhook_module.HookEventActionRunSuccess), true),
+			WorkflowRunBlocked:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunBlocked), true),
+			WorkflowRunCancelled:     util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunCancelled), true),
+			WorkflowRunFailure:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunFailure), true),
+			WorkflowRunRunning:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunRunning), true),
+			WorkflowRunSkipped:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunSkipped), true),
+			WorkflowRunSuccess:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunSuccess), true),
+			WorkflowRunWaiting:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowRunWaiting), true),
+			WorkflowJobBlocked:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobBlocked), true),
+			WorkflowJobCancelled:     util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobCancelled), true),
+			WorkflowJobFailure:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobFailure), true),
+			WorkflowJobRunning:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobRunning), true),
+			WorkflowJobSkipped:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobSkipped), true),
+			WorkflowJobSuccess:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobSuccess), true),
+			WorkflowJobWaiting:       util.SliceContainsString(events, string(webhook_module.HookEventWorkflowJobWaiting), true),
+		},
+		BranchFilter: branchFilter,
+	}
+}
+
 // addHook add the hook specified by `form`, `ownerID` and `repoID`. If there is
 // an error, write to `ctx` accordingly. Return (webhook, ok)
 func addHook(ctx *context.APIContext, form *api.CreateHookOption, ownerID, repoID int64) (*webhook.Webhook, bool) {
@@ -168,9 +217,6 @@ func addHook(ctx *context.APIContext, form *api.CreateHookOption, ownerID, repoI
 		return nil, false
 	}
 
-	if len(form.Events) == 0 {
-		form.Events = []string{"push"}
-	}
 	if form.Config["is_system_webhook"] != "" {
 		sw, err := strconv.ParseBool(form.Config["is_system_webhook"])
 		if err != nil {
@@ -187,51 +233,9 @@ func addHook(ctx *context.APIContext, form *api.CreateHookOption, ownerID, repoI
 		Secret:          form.Config["secret"],
 		HTTPMethod:      "POST",
 		IsSystemWebhook: isSystemWebhook,
-		HookEvent: &webhook_module.HookEvent{
-			ChooseEvents: true,
-			HookEvents: webhook_module.HookEvents{
-				Create:                   util.SliceContainsString(form.Events, string(webhook_module.HookEventCreate), true),
-				Delete:                   util.SliceContainsString(form.Events, string(webhook_module.HookEventDelete), true),
-				Fork:                     util.SliceContainsString(form.Events, string(webhook_module.HookEventFork), true),
-				Issues:                   issuesHook(form.Events, "issues_only"),
-				IssueAssign:              issuesHook(form.Events, string(webhook_module.HookEventIssueAssign)),
-				IssueLabel:               issuesHook(form.Events, string(webhook_module.HookEventIssueLabel)),
-				IssueMilestone:           issuesHook(form.Events, string(webhook_module.HookEventIssueMilestone)),
-				IssueComment:             issuesHook(form.Events, string(webhook_module.HookEventIssueComment)),
-				Push:                     util.SliceContainsString(form.Events, string(webhook_module.HookEventPush), true),
-				PullRequest:              pullHook(form.Events, "pull_request_only"),
-				PullRequestAssign:        pullHook(form.Events, string(webhook_module.HookEventPullRequestAssign)),
-				PullRequestLabel:         pullHook(form.Events, string(webhook_module.HookEventPullRequestLabel)),
-				PullRequestMilestone:     pullHook(form.Events, string(webhook_module.HookEventPullRequestMilestone)),
-				PullRequestComment:       pullHook(form.Events, string(webhook_module.HookEventPullRequestComment)),
-				PullRequestReview:        pullHook(form.Events, "pull_request_review"),
-				PullRequestReviewRequest: pullHook(form.Events, string(webhook_module.HookEventPullRequestReviewRequest)),
-				PullRequestSync:          pullHook(form.Events, string(webhook_module.HookEventPullRequestSync)),
-				Wiki:                     util.SliceContainsString(form.Events, string(webhook_module.HookEventWiki), true),
-				Repository:               util.SliceContainsString(form.Events, string(webhook_module.HookEventRepository), true),
-				Release:                  util.SliceContainsString(form.Events, string(webhook_module.HookEventRelease), true),
-				Package:                  util.SliceContainsString(form.Events, string(webhook_module.HookEventPackage), true),
-				ActionRunFailure:         util.SliceContainsString(form.Events, string(webhook_module.HookEventActionRunFailure), true),
-				ActionRunSuccess:         util.SliceContainsString(form.Events, string(webhook_module.HookEventActionRunSuccess), true),
-				WorkflowRunBlocked:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunBlocked), true),
-				WorkflowRunCancelled:     util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunCancelled), true),
-				WorkflowRunFailure:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunFailure), true),
-				WorkflowRunRunning:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunRunning), true),
-				WorkflowRunSkipped:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunSkipped), true),
-				WorkflowRunSuccess:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunSuccess), true),
-				WorkflowRunWaiting:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowRunWaiting), true),
-				WorkflowJobBlocked:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobBlocked), true),
-				WorkflowJobCancelled:     util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobCancelled), true),
-				WorkflowJobFailure:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobFailure), true),
-				WorkflowJobRunning:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobRunning), true),
-				WorkflowJobSkipped:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobSkipped), true),
-				WorkflowJobSuccess:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobSuccess), true),
-				WorkflowJobWaiting:       util.SliceContainsString(form.Events, string(webhook_module.HookEventWorkflowJobWaiting), true),
-			},
-			BranchFilter: form.BranchFilter,
-		},
-		IsActive: form.Active,
-		Type:     form.Type,
+		HookEvent:       hookEvent(form.Events, form.BranchFilter),
+		IsActive:        form.Active,
+		Type:            form.Type,
 	}
 	if w.Type == webhook_module.SLACK {
 		channel, ok := form.Config["channel"]
@@ -372,41 +376,12 @@ func editHook(ctx *context.APIContext, form *api.EditHookOption, w *webhook.Webh
 		}
 	}
 
-	// Update events
-	if len(form.Events) == 0 {
-		form.Events = []string{"push"}
+	if form.Events != nil {
+		w.HookEvent = hookEvent(form.Events, form.BranchFilter)
+	} else {
+		w.BranchFilter = form.BranchFilter
 	}
-	w.PushOnly = false
-	w.SendEverything = false
-	w.ChooseEvents = true
-	w.Create = util.SliceContainsString(form.Events, string(webhook_module.HookEventCreate), true)
-	w.Push = util.SliceContainsString(form.Events, string(webhook_module.HookEventPush), true)
-	w.Create = util.SliceContainsString(form.Events, string(webhook_module.HookEventCreate), true)
-	w.Delete = util.SliceContainsString(form.Events, string(webhook_module.HookEventDelete), true)
-	w.Fork = util.SliceContainsString(form.Events, string(webhook_module.HookEventFork), true)
-	w.Repository = util.SliceContainsString(form.Events, string(webhook_module.HookEventRepository), true)
-	w.Wiki = util.SliceContainsString(form.Events, string(webhook_module.HookEventWiki), true)
-	w.Release = util.SliceContainsString(form.Events, string(webhook_module.HookEventRelease), true)
-	w.BranchFilter = form.BranchFilter
-
 	w.SetHeaderAuthorization(form.AuthorizationHeader)
-
-	// Issues
-	w.Issues = issuesHook(form.Events, "issues_only")
-	w.IssueAssign = issuesHook(form.Events, string(webhook_module.HookEventIssueAssign))
-	w.IssueLabel = issuesHook(form.Events, string(webhook_module.HookEventIssueLabel))
-	w.IssueMilestone = issuesHook(form.Events, string(webhook_module.HookEventIssueMilestone))
-	w.IssueComment = issuesHook(form.Events, string(webhook_module.HookEventIssueComment))
-
-	// Pull requests
-	w.PullRequest = pullHook(form.Events, "pull_request_only")
-	w.PullRequestAssign = pullHook(form.Events, string(webhook_module.HookEventPullRequestAssign))
-	w.PullRequestLabel = pullHook(form.Events, string(webhook_module.HookEventPullRequestLabel))
-	w.PullRequestMilestone = pullHook(form.Events, string(webhook_module.HookEventPullRequestMilestone))
-	w.PullRequestComment = pullHook(form.Events, string(webhook_module.HookEventPullRequestComment))
-	w.PullRequestReview = pullHook(form.Events, "pull_request_review")
-	w.PullRequestReviewRequest = pullHook(form.Events, string(webhook_module.HookEventPullRequestReviewRequest))
-	w.PullRequestSync = pullHook(form.Events, string(webhook_module.HookEventPullRequestSync))
 
 	if err := w.UpdateEvent(); err != nil {
 		ctx.Error(http.StatusInternalServerError, "UpdateEvent", err)
